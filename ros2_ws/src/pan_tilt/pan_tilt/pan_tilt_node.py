@@ -55,6 +55,7 @@ class Axis:
         self.channel, self.center_us, self.us_per_deg, self.sign = channel, center_us, us_per_deg, sign
         self.lo, self.hi = lo, hi
         self.angle = self.target = 0.0
+        self.last_us = None
 
     def set_target(self, deg):
         self.target = min(max(deg, self.lo), self.hi)
@@ -94,7 +95,10 @@ class PanTilt(Node):
     def update(self):
         step = self.max_speed / self.rate
         for axis in (self.pan, self.tilt):
-            self.pca.pulse_us(axis.channel, axis.step(step))
+            us = axis.step(step)
+            if us != axis.last_us:  # PCA9685 holds the pulse; skip I2C writes while idle
+                self.pca.pulse_us(axis.channel, us)
+                axis.last_us = us
 
     def publish_state(self):
         self.state_pub.publish(Vector3(x=self.pan.angle, y=self.tilt.angle, z=0.0))

@@ -190,6 +190,7 @@ pip3 install --user --no-deps opencv-python-headless==4.10.0.84
 | （HTTP）`:8080/` | MJPEG | 給 V7RC 或瀏覽器看的即時影像（見下方） |
 
 開機自動啟動：`systemd/color-vision.service`（`User=pi`，預設不發布影像）
+- 低優先權執行（`Nice=15`、`CPUWeight=20`）：辨識約吃 150～170% CPU，原本會搶走 V7RC bridge / pan_tilt / motor_driver 的 CPU，造成搖桿推了雲台要等一下才動（2026-11-28）。降低優先權後控制先跑、辨識用剩下的，延遲消失
 
 ```bash
 sudo cp systemd/color-vision.service /etc/systemd/system/

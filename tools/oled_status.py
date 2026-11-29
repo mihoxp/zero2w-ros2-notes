@@ -6,6 +6,13 @@
   line 3  CPU temperature, load, UPS-Lite battery %
   (128x64 adds the hostname on top and the uptime at the bottom)
 
+Boot diagnostics: while systemd is still starting, the screen shows instead
+  BOOT <seconds> <IP or "no IP">
+  the unit systemd is waiting on right now
+  ROS services P(an-tilt) C(olor-vision) V(7rc-car), + = active, - = not yet
+and every change of the waited-on unit is logged to /var/log/boot-progress.log. When the boot is
+over it shows "Boot OK <seconds>" for 30 s, or alternates with "FAILED <unit>" while a unit has failed.
+
 Usage: oled_status.py [--height 32|64] [--flip] [--interval 2]
 Runs as root (wpa_cli). On SIGTERM (shutdown) it shows a message and leaves it on screen:
 the OLED stays powered after the Pi halts.
@@ -118,6 +125,68 @@ def status_lines(height):
     return lines
 
 
+ROS_UNITS = (("P", "pan-tilt"), ("C", "color-vision"), ("V", "v7rc-car"))
+BOOT_LOG = "/var/log/boot-progress.log"
+
+
+def uptime_s():
+    with open("/proc/uptime") as f:
+        return float(f.read().split()[0])
+
+
+def run(*cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=3).stdout.strip()
+    except Exception:
+        return ""
+
+
+class BootWatch:
+    """While systemd is still starting: show elapsed time, the unit it is waiting on and the ROS
+    services; log every change of the waited-on unit to BOOT_LOG. Afterwards: show the total boot
+    time for a while, and any failed units."""
+
+    def __init__(self):
+        self.done_at = None
+        self.last_job = None
+        self.log = open(BOOT_LOG, "w", buffering=1)
+        self.note(f"oled_status started (kernel + initramfs + early systemd took {uptime_s():.1f}s)")
+
+    def note(self, text):
+        self.log.write(f"{uptime_s():7.1f}s  {text}\n")
+
+    def running_job(self):
+        jobs = [line.split() for line in run("systemctl", "list-jobs", "--no-legend").splitlines()]
+        running = [j[1] for j in jobs if len(j) >= 4 and j[3] == "running"]
+        return running[0] if running else (jobs[0][1] if jobs and len(jobs[0]) > 1 else "")
+
+    def lines(self):
+        """Lines to show, or None for the normal status screen."""
+        state = run("systemctl", "is-system-running") or "?"
+        up = uptime_s()
+        if state in ("initializing", "starting"):
+            job = self.running_job()
+            if job != self.last_job:
+                self.note(f"waiting on {job or '-'}")
+                self.last_job = job
+            ip = wlan_ip()
+            ros = " ".join(f"{k}{'+' if run('systemctl', 'is-active', u) == 'active' else '-'}"
+                           for k, u in ROS_UNITS)
+            return [f"BOOT {up:.0f}s {ip or 'no IP'}", (job or "...").replace(".service", ""), ros]
+        if self.done_at is None:
+            self.done_at = up
+            self.note(f"boot finished: {state}")
+            self.log.close()
+        failed = run("systemctl", "list-units", "--failed", "--plain", "--no-legend").split()
+        if failed:
+            return None if int(up) % 6 < 3 else [f"FAILED ({state})", failed[0].replace(".service", ""),
+                                                  f"boot {self.done_at:.0f}s"]
+        if up - self.done_at < 30:
+            return [wlan_ip() or "No WiFi", f"Boot OK {self.done_at:.0f}s",
+                    f"{cpu_temp():.0f}°C  L{os.getloadavg()[0]:.1f}"]
+        return None
+
+
 def render(oled, lines, size):
     font = ImageFont.truetype(FONT, size)
     img = Image.new("1", (oled.width, oled.height))
@@ -142,9 +211,14 @@ def main():
         sys.exit(0)
 
     signal.signal(signal.SIGTERM, on_term)
+    boot = BootWatch()
     while True:
         try:
-            render(oled, status_lines(args.height), size)
+            diag = boot.lines()
+            render(oled, diag or status_lines(args.height), size)
+            if diag and boot.done_at is None:  # booting: refresh every second
+                time.sleep(1.0)
+                continue
         except OSError as e:  # I2C glitch: try again next round
             print(f"oled: {e}", file=sys.stderr)
             oled.last = None

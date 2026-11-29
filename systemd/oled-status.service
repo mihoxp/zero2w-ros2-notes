@@ -1,14 +1,19 @@
 [Unit]
-Description=0.91" SSD1306 OLED (I2C 0x3C): IP, WiFi, temperature, load, UPS battery
-After=local-fs.target
+Description=0.91" SSD1306 OLED (I2C 0x3C): boot progress, then IP, WiFi, temperature, load, UPS battery
+# Start as early as possible (right after the root filesystem and i2c-dev) so it can show where
+# the boot is waiting; still stopped at shutdown so it can show the shutdown message
+DefaultDependencies=no
+After=local-fs.target systemd-modules-load.service
+Conflicts=shutdown.target
+Before=shutdown.target
 StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-# root: wpa_cli needs it for the SSID
+# root: wpa_cli needs it for the SSID, and it writes /var/log/boot-progress.log
 ExecStart=/usr/bin/python3 -u /home/pi/zero2w-tools/oled_status.py --height 32
 Restart=on-failure
-RestartSec=5
+RestartSec=2
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=sysinit.target

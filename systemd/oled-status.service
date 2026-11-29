@@ -1,0 +1,14 @@
+[Unit]
+Description=0.91" SSD1306 OLED (I2C 0x3C): IP, WiFi, temperature, load, UPS battery
+After=local-fs.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+# root: wpa_cli needs it for the SSID
+ExecStart=/usr/bin/python3 -u /home/pi/zero2w-tools/oled_status.py --height 32
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

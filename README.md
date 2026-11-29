@@ -401,3 +401,4 @@ sudo systemctl daemon-reload && sudo systemctl enable --now v7rc-car v7rc-ble
 | `ups_lite.py` | UPS-Lite v1.3 電壓、電量、外接電源 |
 | `esp32_boot_log.py` | 經 USB 序列晶片重置 ESP32 並印出開機訊息 |
 | `camera_snapshot.py` | OV5647 拍照（免 libcamera） |
+| `oled_status.py` | 0.91 吋 SSD1306 OLED（I2C 0x3C，板上標 0x78 是 8 位元寫法）顯示 IP、WiFi 名稱與訊號、CPU 溫度、負載、UPS 電量；開機由 `systemd/oled-status.service` 啟動（root）。關機時顯示「Shutting down / wait for green LED off」。128×64 面板加 `--height 64`，畫面顛倒加 `--flip` |

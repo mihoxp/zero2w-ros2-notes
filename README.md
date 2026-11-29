@@ -403,4 +403,4 @@ sudo systemctl daemon-reload && sudo systemctl enable --now v7rc-car v7rc-ble
 | `camera_snapshot.py` | OV5647 拍照（免 libcamera） |
 | `oled_status.py` | 0.91 吋 SSD1306 OLED（I2C 0x3C，板上標 0x78 是 8 位元寫法）顯示 IP、WiFi 名稱與訊號、CPU 溫度、負載、UPS 電量；開機由 `systemd/oled-status.service` 啟動（root）。關機時顯示「Shutting down / wait for green LED off」。128×64 面板加 `--height 64`，畫面顛倒加 `--flip` |
 
-**開機診斷（OLED）**：`oled-status.service` 掛在 `sysinit.target`、開機約 20 秒就啟動。開機中畫面顯示 `BOOT 秒數 IP`／systemd 正在等的服務／`P C V`（pan-tilt、color-vision、v7rc-car，+ 已啟動）。每次換等待的服務都記到 `/var/log/boot-progress.log`。2026-11-29 量到開機 113 秒，其中 `snap.lxd.activate.service` 卡了 73 秒（LXD 容器，用不到）
+**開機診斷（OLED）**：`oled-status.service` 掛在 `sysinit.target`、開機約 20 秒就啟動。開機中畫面顯示 `BOOT 秒數 IP`／systemd 正在等的服務／`P C V`（pan-tilt、color-vision、v7rc-car，+ 已啟動）。每次換等待的服務都記到 `/var/log/boot-progress.log`。2026-11-29 量到開機 113 秒，其中 `snap.lxd.activate.service` 卡了 73 秒（LXD 容器，用不到）。已 `sudo snap disable lxd`、`sudo touch /etc/cloud/cloud-init.disabled` 關掉 LXD 和 cloud-init，開機降到 33 秒（要恢復：`snap enable lxd`、刪掉該檔）
